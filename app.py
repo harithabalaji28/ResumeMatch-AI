@@ -1,33 +1,42 @@
 
+import os
+import re
 import streamlit as st
+from io import BytesIO
+from datetime import datetime
+
 from pypdf import PdfReader
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
-from io import BytesIO
-from datetime import datetime
-import re
-
 from PIL import Image
 from docx import Document
 from pdf2image import convert_from_bytes
 import pytesseract
 
 
+# ==========================================
 # OCR CONFIGURATION
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-)
+# ==========================================
 
-POPPLER_PATH = (
-    r"C:\Users\Haritha Balaji\Downloads\Release-26.09.0-0"
-    r"\poppler-26.09.0\Library\bin"
-)
+if os.name == "nt":
+    pytesseract.pytesseract.tesseract_cmd = (
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    )
 
-# Maximum number of scanned PDF pages to OCR
+    POPPLER_PATH = (
+        r"C:\Users\Haritha Balaji\Downloads\Release-26.09.0-0"
+        r"\poppler-26.09.0\Library\bin"
+    )
+else:
+    POPPLER_PATH = None
+
 MAX_OCR_PAGES = 10
 
 
+# ==========================================
 # PAGE CONFIGURATION
+# ==========================================
+
 st.set_page_config(
     page_title="ResumeMatch AI",
     page_icon="📄",
@@ -35,7 +44,10 @@ st.set_page_config(
 )
 
 
+# ==========================================
 # CUSTOM CSS
+# ==========================================
+
 st.markdown("""
 <style>
 
@@ -183,7 +195,10 @@ label,
 """, unsafe_allow_html=True)
 
 
+# ==========================================
 # HEADER
+# ==========================================
+
 st.markdown("""
 <div class="hero">
     <h1>📄 ResumeMatch AI</h1>
@@ -197,7 +212,10 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
+# ==========================================
 # SKILL DATABASE
+# ==========================================
+
 skills = [
     "python", "java", "sql", "machine learning",
     "deep learning", "data analysis", "pandas",
@@ -207,7 +225,10 @@ skills = [
 ]
 
 
+# ==========================================
 # SKILL DETECTION
+# ==========================================
+
 def find_skills(text):
 
     found = []
@@ -222,11 +243,13 @@ def find_skills(text):
     return found
 
 
+# ==========================================
 # RESUME TEXT EXTRACTION
+# ==========================================
+
 def extract_resume_text(uploaded_file):
 
     file_bytes = uploaded_file.getvalue()
-
     file_name = uploaded_file.name.lower()
 
     extracted_text = ""
@@ -240,23 +263,19 @@ def extract_resume_text(uploaded_file):
 
         page_texts = []
 
-        # First try normal PDF text extraction
         for page in reader.pages:
             page_texts.append(page.extract_text() or "")
 
-        # Identify pages requiring OCR
         pages_to_ocr = [
             index for index, text in enumerate(page_texts)
             if not text.strip()
         ]
 
-        # OCR only the first 10 scanned pages
         pages_to_process = pages_to_ocr[:MAX_OCR_PAGES]
 
         if len(pages_to_ocr) > MAX_OCR_PAGES:
             ocr_skipped = True
 
-        # Perform OCR on scanned pages
         for page_index in pages_to_process:
 
             page_number = page_index + 1
@@ -270,10 +289,12 @@ def extract_resume_text(uploaded_file):
             )
 
             if images:
+
                 page_texts[page_index] = pytesseract.image_to_string(
                     images[0],
                     lang="eng"
                 )
+
                 ocr_pages += 1
 
         extracted_text = "\n".join(page_texts)
@@ -304,7 +325,9 @@ def extract_resume_text(uploaded_file):
     # IMAGE EXTRACTION
     elif file_name.endswith((".jpg", ".jpeg", ".png")):
 
-        image = Image.open(BytesIO(file_bytes)).convert("RGB")
+        image = Image.open(
+            BytesIO(file_bytes)
+        ).convert("RGB")
 
         extracted_text = pytesseract.image_to_string(
             image,
@@ -319,7 +342,10 @@ def extract_resume_text(uploaded_file):
     return extracted_text, ocr_pages, ocr_skipped
 
 
+# ==========================================
 # PDF REPORT GENERATION
+# ==========================================
+
 def create_pdf_report(score, matched, missing):
 
     buffer = BytesIO()
@@ -413,7 +439,10 @@ def create_pdf_report(score, matched, missing):
     return buffer.getvalue()
 
 
+# ==========================================
 # INPUT SECTION
+# ==========================================
+
 st.markdown("## 🎯 Analyze Your Resume")
 
 col1, col2 = st.columns(2)
@@ -441,7 +470,10 @@ with col2:
         st.success(f"Resume selected: {resume.name}")
 
 
+# ==========================================
 # ANALYZE BUTTON
+# ==========================================
+
 if st.button("✨ Analyze My Resume", use_container_width=True):
 
     if resume is None:
@@ -456,7 +488,9 @@ if st.button("✨ Analyze My Resume", use_container_width=True):
 
         try:
 
-            with st.spinner("Extracting resume text and analyzing skills..."):
+            with st.spinner(
+                "Extracting resume text and analyzing skills..."
+            ):
 
                 resume_text, ocr_pages, ocr_skipped = extract_resume_text(
                     resume
@@ -468,6 +502,8 @@ if st.button("✨ Analyze My Resume", use_container_width=True):
                         "No readable text found. Please upload a clearer "
                         "document or image."
                     )
+
+                    st.session_state.pop("analysis", None)
 
                 else:
 
@@ -525,10 +561,14 @@ if st.button("✨ Analyze My Resume", use_container_width=True):
 
         except Exception as e:
 
+            st.session_state.pop("analysis", None)
             st.error(f"Analysis error: {e}")
 
 
+# ==========================================
 # RESULTS SECTION
+# ==========================================
+
 if "analysis" in st.session_state:
 
     result = st.session_state["analysis"]
@@ -634,7 +674,6 @@ if "analysis" in st.session_state:
 
         st.write("Keep improving your existing skills!")
 
-    # EXTRACTED RESUME TEXT
     with st.expander("📄 View Extracted Resume Text"):
 
         st.markdown("**Extracted text from your uploaded resume:**")
@@ -661,7 +700,10 @@ if "analysis" in st.session_state:
     )
 
 
+# ==========================================
 # FOOTER
+# ==========================================
+
 st.markdown("""
 <div class="footer">
     Made with 💜 using Python & Streamlit
