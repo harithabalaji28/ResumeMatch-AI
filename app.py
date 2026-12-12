@@ -2,12 +2,15 @@
 import os
 import re
 import streamlit as st
+
 from io import BytesIO
 from datetime import datetime
 
 from pypdf import PdfReader
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+
 from PIL import Image
 from docx import Document
 from pdf2image import convert_from_bytes
@@ -19,6 +22,7 @@ import pytesseract
 # ==========================================
 
 if os.name == "nt":
+
     pytesseract.pytesseract.tesseract_cmd = (
         r"C:\Program Files\Tesseract-OCR\tesseract.exe"
     )
@@ -27,8 +31,12 @@ if os.name == "nt":
         r"C:\Users\Haritha Balaji\Downloads\Release-26.09.0-0"
         r"\poppler-26.09.0\Library\bin"
     )
+
 else:
+
+    # Streamlit Cloud uses Linux
     POPPLER_PATH = None
+
 
 MAX_OCR_PAGES = 10
 
@@ -83,7 +91,9 @@ label,
 }
 
 .hero {
-    background: linear-gradient(120deg, #4338ca, #7c3aed, #2563eb);
+    background: linear-gradient(
+        120deg, #4338ca, #7c3aed, #2563eb
+    );
     padding: 35px;
     border-radius: 20px;
     color: white;
@@ -217,10 +227,21 @@ st.markdown("""
 # ==========================================
 
 skills = [
-    "python", "java", "sql", "machine learning",
-    "deep learning", "data analysis", "pandas",
-    "numpy", "power bi", "excel", "html", "css",
-    "javascript", "streamlit", "tensorflow",
+    "python",
+    "java",
+    "sql",
+    "machine learning",
+    "deep learning",
+    "data analysis",
+    "pandas",
+    "numpy",
+    "power bi",
+    "excel",
+    "html",
+    "css",
+    "javascript",
+    "streamlit",
+    "tensorflow",
     "scikit-learn"
 ]
 
@@ -235,7 +256,11 @@ def find_skills(text):
 
     for skill in skills:
 
-        pattern = r"(?<!\w)" + re.escape(skill) + r"(?!\w)"
+        pattern = (
+            r"(?<!\w)"
+            + re.escape(skill)
+            + r"(?!\w)"
+        )
 
         if re.search(pattern, text, re.IGNORECASE):
             found.append(skill)
@@ -267,7 +292,8 @@ def extract_resume_text(uploaded_file):
             page_texts.append(page.extract_text() or "")
 
         pages_to_ocr = [
-            index for index, text in enumerate(page_texts)
+            index
+            for index, text in enumerate(page_texts)
             if not text.strip()
         ]
 
@@ -290,9 +316,11 @@ def extract_resume_text(uploaded_file):
 
             if images:
 
-                page_texts[page_index] = pytesseract.image_to_string(
-                    images[0],
-                    lang="eng"
+                page_texts[page_index] = (
+                    pytesseract.image_to_string(
+                        images[0],
+                        lang="eng"
+                    )
                 )
 
                 ocr_pages += 1
@@ -337,100 +365,328 @@ def extract_resume_text(uploaded_file):
         ocr_pages = 1
 
     else:
+
         raise ValueError("Unsupported file format.")
 
     return extracted_text, ocr_pages, ocr_skipped
 
 
 # ==========================================
-# PDF REPORT GENERATION
+# PROFESSIONAL PDF REPORT GENERATION
 # ==========================================
 
 def create_pdf_report(score, matched, missing):
 
     buffer = BytesIO()
 
-    pdf = canvas.Canvas(buffer, pagesize=A4)
+    pdf = canvas.Canvas(
+        buffer,
+        pagesize=A4
+    )
 
     width, height = A4
 
-    pdf.setTitle("ResumeMatch AI Report")
+    pdf.setTitle("ResumeMatch AI - Analysis Report")
 
-    pdf.setFillColorRGB(0.26, 0.22, 0.78)
-    pdf.rect(0, height - 115, width, 115, fill=1, stroke=0)
+    purple = colors.HexColor("#4338CA")
+    light_purple = colors.HexColor("#EEF2FF")
+    dark = colors.HexColor("#1E1B4B")
+    green = colors.HexColor("#15803D")
+    red = colors.HexColor("#B91C1C")
+    grey = colors.HexColor("#64748B")
 
-    pdf.setFillColorRGB(1, 1, 1)
-    pdf.setFont("Helvetica-Bold", 23)
-    pdf.drawString(50, height - 55, "ResumeMatch AI")
+    y = height - 150
 
-    pdf.setFont("Helvetica", 12)
-    pdf.drawString(50, height - 80, "Resume Analysis Report")
+    # PAGE FOOTER
+    def draw_footer():
 
-    pdf.setFillColorRGB(0.15, 0.15, 0.2)
-    pdf.setFont("Helvetica", 11)
+        pdf.setFillColor(grey)
+        pdf.setFont("Helvetica", 9)
 
-    y = height - 155
+        pdf.drawCentredString(
+            width / 2,
+            25,
+            "ResumeMatch AI | Intelligent Resume Analysis"
+        )
+
+    # PAGE HEADER
+    def draw_header():
+
+        pdf.setFillColor(purple)
+
+        pdf.rect(
+            0,
+            height - 125,
+            width,
+            125,
+            fill=1,
+            stroke=0
+        )
+
+        pdf.setFillColor(colors.white)
+        pdf.setFont("Helvetica-Bold", 25)
+
+        pdf.drawString(
+            45,
+            height - 55,
+            "ResumeMatch AI"
+        )
+
+        pdf.setFont("Helvetica", 13)
+
+        pdf.drawString(
+            45,
+            height - 82,
+            "Resume Analysis Report"
+        )
+
+        pdf.setFont("Helvetica", 9)
+
+        pdf.drawString(
+            45,
+            height - 105,
+            "Smart Resume Screening & Job Matching Platform"
+        )
+
+    # NEW PAGE
+    def new_page():
+
+        nonlocal y
+
+        draw_footer()
+        pdf.showPage()
+
+        y = height - 60
+
+        pdf.setFillColor(dark)
+        pdf.setFont("Helvetica-Bold", 12)
+
+        pdf.drawString(
+            45,
+            height - 35,
+            "ResumeMatch AI - Analysis Report"
+        )
+
+    # FIRST PAGE HEADER
+    draw_header()
+
+    # GENERATED DATE
+    pdf.setFillColor(grey)
+    pdf.setFont("Helvetica", 10)
 
     pdf.drawString(
-        50, y,
-        "Generated: " + datetime.now().strftime("%d-%m-%Y %H:%M")
+        45,
+        y,
+        "Generated: " + datetime.now().strftime(
+            "%d-%m-%Y %H:%M"
+        )
     )
 
     y -= 45
 
-    pdf.setFont("Helvetica-Bold", 19)
-    pdf.drawString(50, y, f"Resume Match Score: {score}%")
+    # MATCH SCORE CARD
+    pdf.setFillColor(light_purple)
 
-    y -= 50
+    pdf.roundRect(
+        45,
+        y - 55,
+        width - 90,
+        85,
+        12,
+        fill=1,
+        stroke=0
+    )
 
-    pdf.setFont("Helvetica-Bold", 14)
-    pdf.drawString(50, y, "Matched Skills")
+    pdf.setFillColor(dark)
+    pdf.setFont("Helvetica-Bold", 13)
 
-    y -= 25
-    pdf.setFont("Helvetica", 11)
+    pdf.drawString(
+        65,
+        y + 5,
+        "Resume Match Score"
+    )
+
+    pdf.setFillColor(purple)
+    pdf.setFont("Helvetica-Bold", 25)
+
+    pdf.drawRightString(
+        width - 65,
+        y + 3,
+        f"{score}%"
+    )
+
+    # SCORE BAR
+    bar_x = 65
+    bar_y = y - 30
+    bar_width = width - 130
+
+    pdf.setFillColor(colors.white)
+
+    pdf.roundRect(
+        bar_x,
+        bar_y,
+        bar_width,
+        10,
+        5,
+        fill=1,
+        stroke=0
+    )
+
+    if score > 0:
+
+        pdf.setFillColor(purple)
+
+        pdf.roundRect(
+            bar_x,
+            bar_y,
+            bar_width * score / 100,
+            10,
+            5,
+            fill=1,
+            stroke=0
+        )
+
+    y -= 100
+
+    # SECTION HEADING
+    def draw_section_heading(title, color):
+
+        nonlocal y
+
+        if y < 85:
+            new_page()
+
+        pdf.setFillColor(color)
+        pdf.setFont("Helvetica-Bold", 15)
+
+        pdf.drawString(
+            45,
+            y,
+            title
+        )
+
+        y -= 28
+
+    # SKILL ITEM
+    def draw_skill(skill, symbol, color):
+
+        nonlocal y
+
+        if y < 60:
+            new_page()
+
+        pdf.setFillColor(color)
+        pdf.setFont("Helvetica-Bold", 12)
+
+        pdf.drawString(
+            60,
+            y,
+            symbol
+        )
+
+        pdf.setFillColor(dark)
+        pdf.setFont("Helvetica", 11)
+
+        pdf.drawString(
+            82,
+            y,
+            skill.title()
+        )
+
+        y -= 23
+
+    # MATCHED SKILLS
+    draw_section_heading(
+        "Matched Skills",
+        green
+    )
 
     if matched:
 
         for skill in matched:
-
-            if y < 60:
-                pdf.showPage()
-                y = height - 60
-                pdf.setFont("Helvetica", 11)
-
-            pdf.drawString(65, y, "+ " + skill.title())
-            y -= 20
+            draw_skill(skill, "+", green)
 
     else:
-        pdf.drawString(65, y, "No matching skills found.")
-        y -= 20
 
-    y -= 20
+        if y < 60:
+            new_page()
 
-    if y < 60:
-        pdf.showPage()
-        y = height - 60
+        pdf.setFillColor(grey)
+        pdf.setFont("Helvetica", 11)
 
-    pdf.setFont("Helvetica-Bold", 14)
-    pdf.drawString(50, y, "Missing Skills")
+        pdf.drawString(
+            60,
+            y,
+            "No matching skills found."
+        )
 
-    y -= 25
-    pdf.setFont("Helvetica", 11)
+        y -= 23
+
+    y -= 18
+
+    # MISSING SKILLS
+    draw_section_heading(
+        "Skills to Improve",
+        red
+    )
 
     if missing:
 
         for skill in missing:
-
-            if y < 60:
-                pdf.showPage()
-                y = height - 60
-                pdf.setFont("Helvetica", 11)
-
-            pdf.drawString(65, y, "- " + skill.title())
-            y -= 20
+            draw_skill(skill, "-", red)
 
     else:
-        pdf.drawString(65, y, "No missing skills detected.")
+
+        if y < 60:
+            new_page()
+
+        pdf.setFillColor(grey)
+        pdf.setFont("Helvetica", 11)
+
+        pdf.drawString(
+            60,
+            y,
+            "No missing skills detected."
+        )
+
+        y -= 23
+
+    # SUMMARY
+    y -= 20
+
+    if y < 85:
+        new_page()
+
+    pdf.setFillColor(light_purple)
+
+    pdf.roundRect(
+        45,
+        y - 45,
+        width - 90,
+        55,
+        10,
+        fill=1,
+        stroke=0
+    )
+
+    pdf.setFillColor(dark)
+    pdf.setFont("Helvetica-Bold", 11)
+
+    pdf.drawString(
+        60,
+        y - 12,
+        "Analysis Summary"
+    )
+
+    pdf.setFont("Helvetica", 10)
+
+    pdf.drawString(
+        60,
+        y - 30,
+        f"Matched: {len(matched)} skills     Missing: {len(missing)} skills"
+    )
+
+    draw_footer()
 
     pdf.save()
 
@@ -454,7 +710,9 @@ with col1:
     job_description = st.text_area(
         "Paste the job requirements here",
         height=220,
-        placeholder="Example: Python, SQL, Machine Learning, Pandas..."
+        placeholder=(
+            "Example: Python, SQL, Machine Learning, Pandas..."
+        )
     )
 
 with col2:
@@ -463,26 +721,42 @@ with col2:
 
     resume = st.file_uploader(
         "Upload PDF, DOCX or Image Resume",
-        type=["pdf", "docx", "jpg", "jpeg", "png"]
+        type=[
+            "pdf",
+            "docx",
+            "jpg",
+            "jpeg",
+            "png"
+        ]
     )
 
     if resume:
-        st.success(f"Resume selected: {resume.name}")
+
+        st.success(
+            f"Resume selected: {resume.name}"
+        )
 
 
 # ==========================================
 # ANALYZE BUTTON
 # ==========================================
 
-if st.button("✨ Analyze My Resume", use_container_width=True):
+if st.button(
+    "✨ Analyze My Resume",
+    use_container_width=True
+):
 
     if resume is None:
 
-        st.warning("Please upload your resume first.")
+        st.warning(
+            "Please upload your resume first."
+        )
 
     elif not job_description.strip():
 
-        st.warning("Please enter a job description.")
+        st.warning(
+            "Please enter a job description."
+        )
 
     else:
 
@@ -492,41 +766,46 @@ if st.button("✨ Analyze My Resume", use_container_width=True):
                 "Extracting resume text and analyzing skills..."
             ):
 
-                resume_text, ocr_pages, ocr_skipped = extract_resume_text(
-                    resume
+                resume_text, ocr_pages, ocr_skipped = (
+                    extract_resume_text(resume)
                 )
 
                 if not resume_text.strip():
 
                     st.error(
-                        "No readable text found. Please upload a clearer "
-                        "document or image."
+                        "No readable text found. Please upload "
+                        "a clearer document or image."
                     )
-
-                    st.session_state.pop("analysis", None)
 
                 else:
 
-                    resume_skills = find_skills(resume_text)
+                    resume_skills = find_skills(
+                        resume_text
+                    )
 
-                    job_skills = find_skills(job_description)
+                    job_skills = find_skills(
+                        job_description
+                    )
 
                     matched_skills = [
-                        skill for skill in job_skills
+                        skill
+                        for skill in job_skills
                         if skill in resume_skills
                     ]
 
                     missing_skills = [
-                        skill for skill in job_skills
+                        skill
+                        for skill in job_skills
                         if skill not in resume_skills
                     ]
 
                     score = (
                         round(
-                            len(matched_skills) /
-                            len(job_skills) * 100
+                            len(matched_skills)
+                            / len(job_skills) * 100
                         )
-                        if job_skills else 0
+                        if job_skills
+                        else 0
                     )
 
                     st.session_state["analysis"] = {
@@ -539,30 +818,37 @@ if st.button("✨ Analyze My Resume", use_container_width=True):
                         "ocr_skipped": ocr_skipped
                     }
 
-                    st.success("Resume analyzed successfully!")
+                    st.success(
+                        "Resume analyzed successfully!"
+                    )
 
                     if ocr_pages:
+
                         st.info(
                             f"OCR was used on {ocr_pages} page(s)."
                         )
 
                     if ocr_skipped:
+
                         st.warning(
-                            "Some scanned PDF pages were not OCR-processed. "
-                            "The current limit is 10 scanned pages."
+                            "Some scanned PDF pages were not "
+                            "OCR-processed. The current limit "
+                            "is 10 scanned pages."
                         )
 
                     if not job_skills:
+
                         st.warning(
-                            "No skills from the current skill database "
-                            "were found in the job description. "
-                            "The match score is 0%."
+                            "No skills from the current skill "
+                            "database were found in the job "
+                            "description. The match score is 0%."
                         )
 
         except Exception as e:
 
-            st.session_state.pop("analysis", None)
-            st.error(f"Analysis error: {e}")
+            st.error(
+                f"Analysis error: {e}"
+            )
 
 
 # ==========================================
@@ -594,22 +880,32 @@ if "analysis" in st.session_state:
         len(result["missing"])
     )
 
+    # COMPATIBILITY
     st.markdown("### Resume Compatibility")
 
-    st.progress(result["score"] / 100)
+    st.progress(
+        result["score"] / 100
+    )
 
     if result["score"] >= 75:
 
-        st.success("Excellent keyword match!")
+        st.success(
+            "Excellent keyword match!"
+        )
 
     elif result["score"] >= 40:
 
-        st.info("Good start! Some skills could be improved.")
+        st.info(
+            "Good start! Some skills could be improved."
+        )
 
     else:
 
-        st.warning("There are several skills to work on.")
+        st.warning(
+            "There are several skills to work on."
+        )
 
+    # MATCHED SKILLS
     st.markdown("### ✅ Matched Skills")
 
     if result["matched"]:
@@ -633,8 +929,11 @@ if "analysis" in st.session_state:
 
     else:
 
-        st.info("No matching skills found.")
+        st.info(
+            "No matching skills found."
+        )
 
+    # MISSING SKILLS
     st.markdown("### 📚 Skills to Improve")
 
     if result["missing"]:
@@ -658,8 +957,11 @@ if "analysis" in st.session_state:
 
     else:
 
-        st.success("All identified job skills are matched!")
+        st.success(
+            "All identified job skills are matched!"
+        )
 
+    # IMPROVEMENT SUGGESTIONS
     st.markdown("### 💡 Improvement Suggestions")
 
     if result["missing"]:
@@ -667,16 +969,24 @@ if "analysis" in st.session_state:
         for skill in result["missing"]:
 
             st.write(
-                f"📌 Consider learning or improving **{skill.title()}**."
+                f"📌 Consider learning or improving "
+                f"**{skill.title()}**."
             )
 
     else:
 
-        st.write("Keep improving your existing skills!")
+        st.write(
+            "Keep improving your existing skills!"
+        )
 
-    with st.expander("📄 View Extracted Resume Text"):
+    # EXTRACTED RESUME TEXT
+    with st.expander(
+        "📄 View Extracted Resume Text"
+    ):
 
-        st.markdown("**Extracted text from your uploaded resume:**")
+        st.markdown(
+            "**Extracted text from your uploaded resume:**"
+        )
 
         st.code(
             result["resume_text"],
@@ -685,6 +995,7 @@ if "analysis" in st.session_state:
 
     st.divider()
 
+    # PDF DOWNLOAD
     report = create_pdf_report(
         result["score"],
         result["matched"],
