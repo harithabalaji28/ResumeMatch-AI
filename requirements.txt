@@ -1,0 +1,7 @@
+streamlit
+pypdf
+reportlab
+Pillow
+python-docx
+pdf2image
+pytesseract
